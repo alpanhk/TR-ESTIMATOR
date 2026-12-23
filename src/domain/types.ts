@@ -1,5 +1,6 @@
 // Tipe domain bersama. Tidak bergantung pada UI, sehingga dapat dipetakan ke mesin bisnis R17 (Rust) pada putaran berikutnya.
 import type { MultiRab } from "./multiO";
+import type { ProjectAnalysis } from "./pro/store";
 
 export type VolKind = "n" | "p" | "pl" | "plt" | "trap" | "keliling" | "sisi2" | "balok3" | "faktor";
 export type Measure = "beton" | "bekisting" | "besi";
@@ -363,6 +364,8 @@ export interface Project {
   printSettings?: ProjectPrintConfig;
   /** Konfigurasi kolom & parameter kustom Lembar Kerja Volume mirip Excel. */
   volSheetPrefs?: VolumeWorksheetPrefs;
+  /** Pengaturan analisis & penawaran peserta; berlaku untuk seluruh proyek. */
+  analysis?: ProjectAnalysis;
 }
 
 export interface HsdDatasetMeta {

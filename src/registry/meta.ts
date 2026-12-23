@@ -1,7 +1,7 @@
 // PANEL REGISTRY (metadata). Identitas panel stabil; komponen dipetakan terpisah di registry/panels.tsx
 // agar Layout State tidak bergantung pada kode UI panel. Menambah fitur = menambah satu entri di sini + satu komponen.
 import {
-  Archive, BookOpen, Box, Boxes, Building2, Calculator, ChartColumn, ChartGantt, ClipboardList, Coins, Component, Database, FileDown, FolderTree, History,
+  Archive, BookOpen, Box, Boxes, Building2, Calculator, ChartColumn, ChartGantt, ChartPie, ClipboardList, Cloud, Coins, Component, Database, FileDown, FolderTree, Gavel, GitCompare, History,
   KeyRound, Link2, Printer, Receipt, Ruler, Search, Shapes, ShieldCheck, Sigma, SlidersHorizontal, StickyNote, Table2, Timer, TrendingUp, Workflow, type LucideIcon,
 } from "lucide-react";
 
@@ -37,6 +37,10 @@ export const PANELS: PanelMeta[] = [
   { id: "doc.bim", title: "BIM Quantity Takeoff", icon: Boxes, kind: "doc", side: "center", cat: "BIM", desc: "Model browser, rules, QTO, perubahan dan duplikasi", bim: true, ctx: "ctx.model" },
   { id: "doc.planning", title: "Planning & CPM", icon: Workflow, kind: "doc", side: "center", cat: "Jadwal & Kontrol", desc: "Aktivitas, dependensi, kalender, baseline dan sumber daya", ctx: "ctx.jadwal" },
   { id: "doc.commercial", title: "Cost Control 5D", icon: Coins, kind: "doc", side: "center", cat: "Jadwal & Kontrol", desc: "EVM, biaya aktual, opname, termin, pembayaran dan cash flow", ctx: "ctx.jadwal" },
+  { id: "doc.analisis", title: "Analisis Biaya", icon: ChartPie, kind: "doc", side: "center", cat: "Estimasi", desc: "Pareto ABC, simulasi harga, risiko Monte Carlo (P50/P80/P90), TKDN dan eskalasi" },
+  { id: "doc.tender", title: "Evaluasi Penawaran", icon: Gavel, kind: "doc", side: "center", cat: "Estimasi", desc: "Bandingkan penawaran peserta terhadap HPS: koreksi aritmatik, harga timpang, kewajaran, peringkat" },
+  { id: "doc.banding", title: "Banding Revisi", icon: GitCompare, kind: "doc", side: "center", cat: "Proyek", desc: "Selisih dua revisi RAB, diurai menjadi pengaruh volume dan harga" },
+  { id: "doc.cloud", title: "Server & Versi", icon: Cloud, kind: "doc", side: "center", cat: "Proyek", desc: "Simpan proyek ke server, riwayat versi, pulihkan, dan buka dari perangkat lain" },
   { id: "doc.data", title: "Data & Integritas", icon: Archive, kind: "doc", side: "center", cat: "Proyek", desc: "Backup, pemulihan, Excel, laporan dan benchmark" },
   { id: "doc.bantuan", title: "Bantuan", icon: BookOpen, kind: "doc", side: "center", cat: "Alat bantu", desc: "Panduan singkat, pintasan keyboard dan peta hubungan panel" },
   { id: "tool.nav", title: "Navigator Proyek", icon: FolderTree, kind: "tool", side: "left", cat: "Proyek", desc: "Navigator Proyek terpadu: pohon Multi-RAB (gedung & disiplin), rekapitulasi proyek/gedung, dokumen, dan struktur pekerjaan" },

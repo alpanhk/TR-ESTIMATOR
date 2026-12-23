@@ -25,6 +25,7 @@ import { statusView } from "@/domain/license/messages";
 import { getLayout, hideTimelineIfOpen, layoutStore, openPanel, resetWorkspace, useLayout, wsName } from "@/state/layout";
 import { sinkronLayarO18 } from "@/state/presetO18Wiring";
 import { windowO12Store } from "@/state/windowO12";
+import { CloudChip } from "@/panels/pro/Cloud";
 import { PasteReview } from "@/panels/PasteReview";
 import { FindReplace } from "@/panels/FindReplace";
 import { closeProject, deleteProject, getComputed, getProject, hasSchedule, importProjectFile, overwriteProjectWithLocal, projectPersistConflict, projectStore, reconcileProjectConflict, reloadProjectLatest, reviewProjectConflict, saveProjectConflictCopy, useComputed, useDesktopSave, useProject } from "@/state/project";
@@ -376,6 +377,7 @@ function StatusBar() {
           Panel dimaksimalkan — klik untuk restore
         </button>
       )}
+      <CloudChip />
       <LicenseChip />
       <span className="sb" data-sb="engine" title={ver.modeLabel}>
         {ver.modeLabel}

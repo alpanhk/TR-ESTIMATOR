@@ -3,7 +3,7 @@
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Box, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Command as CmdIcon, Download, ExternalLink, Eye, FilePlus2, FileSpreadsheet,
   FolderOpen, IndentDecrease, IndentIncrease, LayoutGrid, LayoutTemplate, Link2, Locate, Lock, LocateFixed, Maximize2, MoreVertical, PanelTop, Pencil, Pin, Play, Plus, Printer,
-  Redo2, RefreshCw, RotateCcw, RotateCw, Rows2, Save, Search, Trash2, Undo2, Upload, X, FolderTree, Layers, History, Columns3, Copy, ZoomIn, ZoomOut, FileDown, FileUp, Move, Rows3, Check, Monitor, KeyRound, type LucideIcon,
+  Redo2, RefreshCw, RotateCcw, RotateCw, Rows2, Save, Search, Trash2, Undo2, Upload, X, FolderTree, Layers, History, Columns3, Copy, ZoomIn, ZoomOut, ChartPie, CloudUpload, Dices, Flag, SlidersHorizontal, TrendingUp, FileDown, FileUp, Move, Rows3, Check, Monitor, KeyRound, type LucideIcon,
 } from "lucide-react";
 import { isDesktop } from "@/adapters/desktop";
 import { windowO15 } from "@/adapters/windowO15";
@@ -38,6 +38,9 @@ import { getWindowO12 } from "@/state/windowO12";
 import { pakaiPresetO18, presetCtxO18 } from "@/state/presetO18Wiring";
 import { deleteKustomO18, isPresetO18Id, listPresetsO18, rememberKustomO18, renameKustomO18, saveKustomO18, screenConfigKeyO18, updateKustomO18 } from "@/state/presetO18";
 import { listSheets } from "@/domain/multiO";
+import { ANALYSIS_TABS } from "@/panels/pro/Analisis";
+import { askSaveCloud } from "@/panels/pro/Cloud";
+import { importRabFile } from "@/panels/pro/importRab";
 import { PANEL_MAP, PANELS } from "./meta";
 
 export interface Command {
@@ -514,6 +517,12 @@ const PKEY: Record<string, string> = { "doc.rab": "Alt+1", "tool.ahsp": "Alt+2",
 PANELS.forEach((p) =>
   add({ id: `open:${p.id}`, title: p.title, short: ({ "doc.database":"Database", "doc.bim":"BIM QTO", "doc.planning":"Planning", "doc.commercial":"Cost 5D", "doc.data":"Data", "tool.resources":"Sumber Daya", "tool.bbs":"BBS" } as Record<string,string>)[p.id], icon: p.icon, keys: PKEY[p.id], cat: `Panel · ${p.cat}`, tip: p.desc, run: () => openPanel(p.id), enabled: hasProject, checked: () => hasProject() && M.isOpen(getLayout(), p.id) }),
 );
+add({ id: "rab.importXlsx", title: "Impor BoQ dari Excel/CSV ke RAB…", short: "Impor Excel", icon: FileSpreadsheet, cat: "RAB", run: importRabFile, enabled: hasProject, tip: "Baca berkas .xlsx/.csv lalu tinjau baris sebelum masuk RAB" });
+// ---- Analisis, tender, server ----
+ANALYSIS_TABS.forEach(([id, t], i) =>
+  add({ id: `an.${id}`, title: `Analisis: ${t}`, short: t, icon: [ChartPie, SlidersHorizontal, Dices, Flag, TrendingUp][i], cat: "Analisis", run: () => { setUi(pkey("an.tab"), id); openPanel("doc.analisis"); }, enabled: hasProject }),
+);
+add({ id: "cloud.save", title: "Simpan Versi ke Server…", short: "Simpan Versi", icon: CloudUpload, cat: "Berkas", run: askSaveCloud, enabled: hasProject, tip: "Simpan isi proyek sebagai versi bernama di server" });
 // ---- BIM (simulasi) ----
 add(
   { id: "bim.closeAll", title: "Tutup Semua Panel BIM", short: "Tutup Panel BIM", icon: X, cat: "BIM", run: () => { closeBimPanels(); toast("Semua panel BIM ditutup — RAB tetap dapat disusun manual"); }, enabled: hasProject },

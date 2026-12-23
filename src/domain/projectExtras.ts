@@ -1,5 +1,6 @@
 // Pembacaan ketat data tambahan 2027 saat berkas dibuka, dan daftar bidang yang berlaku untuk SELURUH proyek
 // (ikut terbawa saat berganti lembar, bukan milik satu lembar). Isi rusak dibuang dengan peringatan, tidak pernah diam-diam.
+import { readAnalysis } from "./pro/store";
 import { defaultPageSetup } from "./printLayout";
 import type { DocumentPageSetup, HsdDatasetMeta, HsdVersionSnapshot, Project, VolRow, VolumeWorksheetPrefs, WorkItem } from "./types";
 
@@ -12,7 +13,7 @@ const strs = (v: unknown) => (rec(v) ? Object.fromEntries(Object.entries(v).filt
 const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined);
 const locks = (v: unknown) => (rec(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x === true)) as Record<string, true> : undefined);
 
-export const PROJECT_WIDE = ["lockedResources", "hsdMeta", "hsdHistory", "printSettings", "volSheetPrefs"] as const;
+export const PROJECT_WIDE = ["lockedResources", "hsdMeta", "hsdHistory", "printSettings", "volSheetPrefs", "analysis"] as const;
 export function carryProjectWide(from: Project, to: Project): Project {
   const out = { ...to } as Project & Rec;
   for (const k of PROJECT_WIDE) { if (from[k] === undefined) delete out[k]; else (out as Rec)[k] = from[k]; }
@@ -57,6 +58,7 @@ export function readProjectExtras(raw: Rec, warnings: string[]): Partial<Project
   const ps = raw.printSettings;
   put("printSettings", rec(ps) ? { defaultSetup: { ...defaultPageSetup(), ...setup(ps.defaultSetup) }, ...(rec(ps.byDocument) ? { byDocument: Object.fromEntries(Object.entries(ps.byDocument).map(([k, v]) => [k, setup(v)])) } : {}), ...(Array.isArray(ps.templates) ? { templates: ps.templates.filter(rec).map((t) => ({ id: S(t.id), name: S(t.name), setup: { ...defaultPageSetup(), ...setup(t.setup) } })) } : {}) } : undefined);
   put("volSheetPrefs", volPrefs(raw.volSheetPrefs));
+  put("analysis", readAnalysis(raw.analysis));
   return out;
 }
 

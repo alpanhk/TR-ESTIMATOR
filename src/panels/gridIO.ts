@@ -371,6 +371,10 @@ export interface PasteRow {
   ahspOrigin?: "master" | "proyek";
   skip: boolean;
   reason: string[];
+  /** Tingkat kelompok (0 = bab) bila baris ini judul bab/sub-bab dari BoQ berjudul kolom. */
+  group?: number;
+  /** Tingkat pekerjaan di bawah kelompok terakhir; kosong = mengikuti baris tujuan. */
+  level?: number;
 }
 
 export interface PasteAnalysis {
@@ -397,6 +401,9 @@ export function parsePastePrice(raw: string) {
  * Tanpa `p` → fallback bawaan AHSP_MAP untuk pemanggil lama di luar grid.
  */
 export function recheckPasteRow(r: PasteRow, p?: Project | null): PasteRow {
+  // Judul kolom dan baris jumlah yang sengaja dilewati tetap membawa alasannya, bukan ditandai galat.
+  if (r.skip && r.status === "empty") return r;
+  if (r.group !== undefined && !r.unit.trim() && !r.volRaw.trim() && !r.priceRaw.trim() && !r.ahsp.trim()) return { ...r, status: r.name.trim() ? "ok" : "empty" };
   const out: PasteRow = { ...r, ahsp: r.ahsp.toUpperCase().replace(/\s+/g, ""), reason: [] };
   if (out.status === "empty" && !out.name.trim() && !out.unit.trim() && !out.volRaw.trim() && !out.priceRaw.trim() && !out.ahsp) {
     out.reason = r.reason.filter((m) => /header/i.test(m));
@@ -440,6 +447,8 @@ export function recheckPasteRow(r: PasteRow, p?: Project | null): PasteRow {
 // catatan: kolom 4 (kalau ada) dianggap kode AHSP
 let pasteSeq = 0;
 export function analyzePaste(text: string, p?: Project | null): PasteAnalysis {
+  const boq = analyzeBoqTable(text, p);
+  if (boq) return boq;
   const id = `paste-${++pasteSeq}-${Date.now().toString(36)}`;
   const lines = text.split(/\r?\n/);
   const rows: PasteRow[] = [];
@@ -494,6 +503,44 @@ export function analyzePaste(text: string, p?: Project | null): PasteAnalysis {
   return { id, rows, nError, nWarn, nOk, nEmpty, notes };
 }
 
+const BOQ_NAME = /^(uraian|deskripsi|description|nama pekerjaan|jenis pekerjaan|item pekerjaan)/i;
+const BOQ_SUM = /^(sub\s*-?\s*)?(jumlah|total)\b|^(grand total|ppn|pajak|pembulatan|dibulatkan|terbilang|real cost)\b/i;
+/**
+ * Tabel BoQ yang memiliki judul kolom: urutan kolom bebas (No, Uraian, Kode, Satuan, Volume, Harga, Jumlah …).
+ * Baris tanpa satuan/volume/harga menjadi bab; baris jumlah/PPN dilewati. Null = bukan tabel berjudul → aturan lama.
+ */
+function analyzeBoqTable(text: string, p?: Project | null): PasteAnalysis | null {
+  const grid = text.split(/\r?\n/).map((l) => l.split("\t").map((t) => t.trim().replace(/^"([\s\S]*)"$/, "$1")));
+  const h = grid.slice(0, 40).findIndex((r) => r.some((c) => BOQ_NAME.test(c)) && r.some((c) => /^(vol|volume|kuantitas|qty|harga)/i.test(c)));
+  if (h < 0) return null;
+  const at = (re: RegExp, no?: RegExp) => grid[h].findIndex((c) => re.test(c) && !(no && no.test(c)));
+  const col = { no: at(/^(no|nomor)\b/i), name: at(BOQ_NAME), unit: at(/^(sat|satuan|unit)\.?$/i), vol: at(/^(vol|volume|kuantitas|qty)\b/i), price: at(/^harga\s*(satuan)?\b|^unit price/i, /jumlah|total/i), ahsp: at(/ahsp|kode analisa|^analisa/i) };
+  // Susunan baku aplikasi (Uraian, Satuan, Volume, Harga, AHSP) tetap memakai aturan lama yang ketat.
+  if (col.name === 0 && col.unit === 1 && col.vol === 2 && (col.price === 3 || col.price < 0)) return null;
+  const rows: PasteRow[] = [];
+  let sub = -1, summed = 0, groups = 0;
+  grid.forEach((r, i) => {
+    const g = (k: number) => (k >= 0 ? (r[k] ?? "") : "");
+    const base: PasteRow = { n: i + 1, status: "ok", name: g(col.name), unit: g(col.unit), volRaw: g(col.vol), vol: null, priceRaw: g(col.price), price: null, ahsp: g(col.ahsp), ahspUnknown: false, skip: false, reason: [] };
+    const off = (why: string) => { rows.push({ ...base, status: "empty", skip: true, reason: why ? [why] : [] }); };
+    if (i <= h) return off(i === h ? "Baris header dikenali" : "Di atas judul kolom");
+    if (!r.some(Boolean)) return off("");
+    if (/^\(?\d*\)?$/.test(base.name) && !base.unit.match(/[a-z]/i)) return off("Nomor kolom");
+    if (!base.unit && [base.name, ...r].some((c) => BOQ_SUM.test(c))) { summed++; return off("Baris jumlah — dihitung sendiri oleh aplikasi"); }
+    const bare = !base.unit && !base.ahsp && !(parseNumeric(base.volRaw).value) && !(parsePastePrice(base.priceRaw).value);
+    if (bare && base.name) {
+      const no = g(col.no).replace(/[.)]+$/, ""), top = sub < 0 || /^([IVXLC]+|[A-Z])$/.test(no);
+      sub = top ? 0 : 1; groups++;
+      rows.push({ ...base, volRaw: "", priceRaw: "", group: sub, reason: [sub ? "Sub-bab" : "Bab"] });
+      return;
+    }
+    const x = recheckPasteRow(base, p);
+    rows.push({ ...x, skip: false, level: sub + 1 });
+  });
+  const n = (s: RowStatus) => rows.filter((r) => r.status === s).length;
+  return { id: `paste-${++pasteSeq}-${Date.now().toString(36)}`, rows, nError: n("error"), nWarn: n("warn"), nOk: n("ok"), nEmpty: n("empty"), notes: [`Judul kolom dikenali di baris ${h + 1}`, ...(groups ? [`${groups} bab/sub-bab`] : []), ...(summed ? [`${summed} baris jumlah dilewati`] : [])] };
+}
+
 export interface PasteSubtotal {
   /** Jumlah baris yang diketahui; null bila harga satuan belum valid (draf — tidak pernah 0 senyap). */
   amount: number | null;
@@ -508,6 +555,7 @@ export interface PasteSubtotal {
  */
 export function pasteRowSubtotal(r: PasteRow, p?: Project | null): PasteSubtotal {
   if (r.skip || r.status === "error" || r.status === "empty") return { amount: null, draft: false };
+  if (r.group !== undefined && !r.unit && r.vol === null && r.price === null) return { amount: null, draft: false };
   const vol = r.vol ?? 0;
   if (!Number.isFinite(vol)) return { amount: null, draft: true, reason: "Volume tidak sah" };
   const draft = (reason: string): PasteSubtotal => ({ amount: null, draft: true, reason });
@@ -531,7 +579,8 @@ export function pasteRowSubtotal(r: PasteRow, p?: Project | null): PasteSubtotal
     }
   } else if (r.price !== null) {
     if (!(r.price > 0)) return draft("Harga satuan nol/tidak sah — isi harga > 0 atau pilih AHSP");
-    pr = r.price;
+    // Mesin resmi menambahkan overhead & profit pada harga langsung; pratinjau harus sama dengan hasil di RAB.
+    pr = r.price * (1 + (p ? ohpPct(p) : 0) / 100);
   } else {
     return draft("Harga satuan belum diisi — ketik harga langsung atau pilih AHSP");
   }

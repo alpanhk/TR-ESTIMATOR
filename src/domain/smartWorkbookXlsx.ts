@@ -1310,3 +1310,27 @@ export function verifySmartWorkbookIntegrity(bytes: Uint8Array): {
     errorLiterals,
   };
 }
+
+/* ---------- Tabel sederhana bergaya sama (analisis, evaluasi penawaran, banding revisi) ---------- */
+export type TableStyle = "text" | "head" | "money" | "qty" | "title" | "sub" | "group" | "total" | "input";
+export type TableCell = string | number | null | { v: string | number | null; s: TableStyle } | { f: string; v: number; s?: TableStyle };
+export interface TableSheet { name: string; widths: number[]; rows: TableCell[][]; freeze?: number }
+const TABLE_STYLE: Record<TableStyle, number> = { text: ST_STD, head: ST_HEAD, money: ST_MONEY, qty: ST_QTY, title: ST_TITLE, sub: ST_SUB, group: ST_GROUP, total: ST_TOTAL, input: ST_INPUT_DEC };
+
+export function buildTableXlsx(sheets: readonly TableSheet[]): Uint8Array {
+  const used = new Set<string>();
+  return packXlsxArchive(sheets.map((s) => {
+    const base = s.name.replace(/[\\/?*[\]:]/g, " ").slice(0, 28) || "Lembar";
+    let name = base;
+    for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base} ${i}`;
+    used.add(name.toLowerCase());
+    const sb = new SheetBuilder("full-formula");
+    for (const r of s.rows) sb.addRow(r.map((c) => {
+      if (c === null || typeof c === "string") return C(c);
+      if (typeof c === "number") return C(c, ST_MONEY);
+      if ("f" in c) return CF(c.f, c.v, TABLE_STYLE[c.s ?? "money"]);
+      return C(c.v, TABLE_STYLE[c.s]);
+    }));
+    return { name, xml: sb.toXml(s.widths, defaultPageSetup(), s.freeze ?? 0, true), hidden: false };
+  }));
+}

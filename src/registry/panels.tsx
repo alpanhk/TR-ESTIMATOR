@@ -23,6 +23,9 @@ import { VolumeP5Panel } from "@/panels/volumeP5";
 import { VolumeExportPanel } from "@/panels/volumeP8";
 import { VolumeValidationPanel } from "@/panels/volumeP9";
 import { VolumeWorksheetDoc } from "@/panels/VolumeWorksheetDoc";
+import { AnalisisDoc } from "@/panels/pro/Analisis";
+import { BandingDoc, CloudDoc } from "@/panels/pro/Cloud";
+import { TenderDoc } from "@/panels/pro/Tender";
 import { HsdStudioPanel } from "@/panels/HsdStudioPanel";
 import { SmartExportPrintStudio } from "@/panels/SmartExportPrintStudio";
 
@@ -44,6 +47,7 @@ export const PANEL_COMPONENTS: Record<string, ComponentType<PanelProps>> = {
   "doc.laporan": LaporanDoc,
   "doc.exportStudio": SmartExportPrintStudio,
   "doc.database": DatabaseDoc, "doc.bim": BimCenterDoc, "doc.planning": PlanningDoc, "doc.commercial": CommercialDoc, "doc.data": DataCenterDoc,
+  "doc.analisis": AnalisisDoc, "doc.tender": TenderDoc, "doc.banding": BandingDoc, "doc.cloud": CloudDoc,
   "doc.bantuan": BantuanDoc,
   "tool.nav": NavigatorPanel,  "tool.db": DatabasePanel,
   "tool.hsd": HsdStudioPanel,

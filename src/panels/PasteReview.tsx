@@ -211,7 +211,8 @@ function PasteReviewInner({ analysis: a }: { analysis: PasteAnalysis }) {
                     <>estimasi <b>Rp {rp(previewTotal)}</b> sebelum PPN</>
                   )}
                   )
-                  {targetRow ? ` — disisipkan setelah ${targetRow.no || targetRow.path} ${targetRow.name}` : ""}.
+                  {rows.some((r) => r.group !== undefined && !r.skip) ? " — ditambahkan di akhir RAB beserta babnya" : targetRow ? ` — disisipkan setelah ${targetRow.no || targetRow.path} ${targetRow.name}` : ""}.
+                  {(p?.info.overhead ?? 0) + (p?.info.profit ?? 0) > 0 && appliable.some((r) => r.price !== null && !r.ahsp) && <> Harga langsung sudah ditambah overhead &amp; profit {(p?.info.overhead ?? 0) + (p?.info.profit ?? 0)}% dalam hitungan ini.</>}
                   {" "}Batal / Esc tidak mengubah data; setelah diterapkan dapat dibatalkan dengan <b>satu kali Ctrl+Z</b>.
                 </span>
               </div>

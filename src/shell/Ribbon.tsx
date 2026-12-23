@@ -31,7 +31,7 @@ const TABS: RTab[] = [
     id: "beranda",
     label: "Beranda",
     groups: [
-      { label: "Susun RAB", cols: ["rab.addItem", ["rab.addBab", "rab.addSub", "rab.delete"], ["rab.up", "rab.down", "rab.paste"], ["rab.outdent", "rab.indent", "rab.find"]] },
+      { label: "Susun RAB", cols: ["rab.addItem", ["rab.addBab", "rab.addSub", "rab.delete"], ["rab.up", "rab.down", "rab.find"], ["rab.outdent", "rab.indent"], ["rab.paste", "rab.importXlsx"]] },
       { label: "Baris", cols: [["rab.expandAll", "rab.collapseAll", "rab.goto"]] },
       { label: "Rincian pekerjaan aktif", cols: ["open:tool.ahsp", ["open:tool.props", "open:tool.note", "open:tool.valid"]] },
       { label: "Dokumen", cols: ["open:doc.rab", "open:doc.volume", ["open:doc.ahsp", "open:doc.rekap", "open:tool.db"]] },
@@ -47,6 +47,15 @@ const TABS: RTab[] = [
       { label: "Volume", cols: ["open:doc.volume", "open:tool.calc", ["open:tool.bbs", "vol.addRow"], ["open:tool.volp5", "open:tool.volref", "open:tool.volaudit"]] },
       { label: "Periksa", cols: ["open:tool.valid", ["open:tool.note", "open:tool.hist", "ctx.lock"]] },
       { label: "Proyek", cols: ["open:tool.nav"] },
+    ],
+  },
+  {
+    id: "analisis",
+    label: "Analisis & Tender",
+    groups: [
+      { label: "Analisis biaya", cols: ["open:doc.analisis", ["an.pareto", "an.simulasi", "an.risiko"], ["an.tkdn", "an.eskalasi"]] },
+      { label: "Tender", cols: ["open:doc.tender"] },
+      { label: "Revisi & server", cols: ["open:doc.banding", "open:doc.cloud", ["cloud.save"]] },
     ],
   },
   {

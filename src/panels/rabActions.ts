@@ -340,6 +340,12 @@ function fillFromAhsp(p: Project | null, it: Partial<WorkItem>, ahsp: string) {
   if (!it.name?.trim()) it.name = hit.name;
 }
 
+/** BoQ berisi bab ditambahkan di akhir RAB dengan susunannya sendiri; tanpa bab, baris mengikuti posisi terpilih. */
+function pasteItem(r: PasteRow, it: Partial<WorkItem>): Partial<WorkItem> {
+  if (r.group !== undefined && !it.unit && r.vol === null && r.price === null) return { name: it.name, type: "group", level: r.group, unit: undefined, qty: undefined };
+  return r.level ? { ...it, level: r.level } : it;
+}
+
 /** Tempel dari Excel: tiap baris = Uraian [tab] Satuan [tab] Volume [tab] Harga satuan [tab] (AHSP). */
 export function pasteRows(text: string, targetId?: string | null): number {
   const p = getProject();
@@ -350,10 +356,10 @@ export function pasteRows(text: string, targetId?: string | null): number {
       const it: Partial<WorkItem> = { name: r.name.trim(), unit: r.unit.trim(), qty: r.vol ?? 0 };
       if (r.price !== null) it.price = r.price;
       if (r.ahsp) fillFromAhsp(p, it, r.ahsp);
-      return it;
+      return pasteItem(r, it);
     });
   if (!list.length) return 0;
-  addRowsAfter(targetId ?? getSel(), list);
+  addRowsAfter(a.rows.some((r) => r.group !== undefined && !r.skip) ? null : (targetId ?? getSel()), list);
   return list.length;
 }
 
@@ -366,13 +372,13 @@ export function applyPasteRows(rows: PasteRow[], targetId?: string | null) {
     const it: Partial<WorkItem> = { name: r.name.trim(), unit: r.unit.trim(), qty: r.vol ?? 0 };
     if (r.price !== null) it.price = r.price;
     if (r.ahsp) fillFromAhsp(p, it, r.ahsp);
-    list.push(it);
+    list.push(pasteItem(r, it));
   }
   if (!list.length) {
     toast("Tidak ada baris untuk diterapkan");
     return;
   }
-  addRowsAfter(targetId ?? getSel(), list);
+  addRowsAfter(rows.some((r) => r.group !== undefined && !r.skip) ? null : (targetId ?? getSel()), list);
   toast(`${list.length} baris ditempel sebagai satu transaksi — Ctrl+Z untuk mengurungkan`);
 }
 

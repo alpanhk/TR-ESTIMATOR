@@ -9,6 +9,7 @@
 // 4. Mendukung impor CSV/TSV & buku kerja Excel (.xlsx OOXML stored/deflate), konversi satuan kompatibel,
 //    pratinjau dampak penuh, riwayat versi, dan rollback satu klik.
 
+import { gridToTsv, readXlsx } from "./pro/xlsxRead";
 import { EMBEDDED_DB_VERSION, PRICE_BOOKS, priceBook } from "@/data/master";
 import { ahspCalc, compute, effPriceOfResource, ohpPct, projectAhsp, projectResources } from "./compute";
 import { parseSmartNumber } from "./excelFormulaEngine";
@@ -172,135 +173,11 @@ export function parseHsdDelimitedText(text: string): HsdImportCandidate[] {
   return out;
 }
 
-/** Pembaca ringan .xlsx (OOXML ZIP Stored & Deflate via DecompressionStream/zlib jika tersedia, atau XML sheet pertama). */
+/** Impor .xlsx: utamakan lembar bernama HSD, selain itu lembar pertama. */
 export async function parseHsdXlsxBytes(bytes: Uint8Array): Promise<HsdImportCandidate[]> {
-  const entries = await unzipOoxmlEntries(bytes);
-  const sharedStringsXml = entries.get("xl/sharedStrings.xml") ?? "";
-  const sharedStrings: string[] = [];
-  if (sharedStringsXml) {
-    const siRegex = /<si[\s>][\s\S]*?<\/si>/g;
-    let m: RegExpExecArray | null;
-    while ((m = siRegex.exec(sharedStringsXml)) !== null) {
-      const texts: string[] = [];
-      const tRegex = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g;
-      let tm: RegExpExecArray | null;
-      while ((tm = tRegex.exec(m[0])) !== null) texts.push(unescapeXml(tm[1]));
-      sharedStrings.push(texts.join(""));
-    }
-  }
-
-  // Utamakan sheet bernama HSD jika ada, selain itu sheet1.xml
-  let targetPath = "xl/worksheets/sheet1.xml";
-  const wbXml = entries.get("xl/workbook.xml") ?? "";
-  const relsXml = entries.get("xl/_rels/workbook.xml.rels") ?? "";
-  if (wbXml && relsXml) {
-    const hsdMatch = /<sheet\b[^>]*name="([^"]*hsd[^"]*)"[^>]*r:id="([^"]+)"/i.exec(wbXml);
-    if (hsdMatch) {
-      const rid = hsdMatch[2];
-      const relMatch = new RegExp(`<Relationship\\b[^>]*Id="${rid}"[^>]*Target="([^"]+)"`, "i").exec(relsXml);
-      if (relMatch) {
-        const clean = relMatch[1].replace(/^\/+/, "");
-        targetPath = clean.startsWith("xl/") ? clean : `xl/${clean}`;
-      }
-    }
-  }
-
-  const sheetXml = entries.get(targetPath) ?? [...entries.entries()].find(([k]) => k.startsWith("xl/worksheets/sheet"))?.[1] ?? "";
-  if (!sheetXml) return [];
-
-  const matrix: string[][] = [];
-  const rowRegex = /<row\b[^>]*>([\s\S]*?)<\/row>/g;
-  let rm: RegExpExecArray | null;
-  while ((rm = rowRegex.exec(sheetXml)) !== null) {
-    const rowCells: string[] = [];
-    const cellRegex = /<c\b([^>]*)>([\s\S]*?)<\/c>/g;
-    let cm: RegExpExecArray | null;
-    while ((cm = cellRegex.exec(rm[1])) !== null) {
-      const attrs = cm[1];
-      const body = cm[2];
-      const refM = /\br="([A-Z]+)\d+"/.exec(attrs);
-      const colIdx = refM ? colLettersToIndex(refM[1]) : rowCells.length;
-      const typeM = /\bt="([^"]+)"/.exec(attrs);
-      const t = typeM ? typeM[1] : "";
-      let val = "";
-      if (t === "inlineStr") {
-        const im = /<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/.exec(body);
-        val = im ? unescapeXml(im[1]) : "";
-      } else if (t === "s") {
-        const vm = /<v>(\d+)<\/v>/.exec(body);
-        val = vm ? (sharedStrings[Number(vm[1])] ?? "") : "";
-      } else {
-        const vm = /<v>([\s\S]*?)<\/v>/.exec(body);
-        val = vm ? unescapeXml(vm[1]) : "";
-      }
-      while (rowCells.length <= colIdx) rowCells.push("");
-      rowCells[colIdx] = val;
-    }
-    if (rowCells.some((c) => c.trim() !== "")) matrix.push(rowCells);
-  }
-  return parseHsdDelimitedText(matrix.map((r) => r.map((c) => c.replace(/\t/g, " ")).join("\t")).join("\n"));
-}
-
-function unescapeXml(s: string): string {
-  return s
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
-}
-
-function colLettersToIndex(letters: string): number {
-  let n = 0;
-  for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
-  return Math.max(0, n - 1);
-}
-
-async function unzipOoxmlEntries(bytes: Uint8Array): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let offset = 0;
-  const decoder = new TextDecoder("utf-8");
-  while (offset + 30 <= bytes.length) {
-    const sig = view.getUint32(offset, true);
-    if (sig !== 0x04034b50) break;
-    const method = view.getUint16(offset + 8, true);
-    const compSize = view.getUint32(offset + 18, true);
-    const nameLen = view.getUint16(offset + 26, true);
-    const extraLen = view.getUint16(offset + 28, true);
-    const name = decoder.decode(bytes.subarray(offset + 30, offset + 30 + nameLen));
-    const dataStart = offset + 30 + nameLen + extraLen;
-    const dataEnd = dataStart + compSize;
-    if (dataEnd > bytes.length) break;
-    const raw = bytes.subarray(dataStart, dataEnd);
-    if (name.endsWith(".xml") || name.endsWith(".rels")) {
-      if (method === 0) {
-        out.set(name, decoder.decode(raw));
-      } else if (method === 8) {
-        const inflated = await inflateRawBytes(raw);
-        if (inflated) out.set(name, decoder.decode(inflated));
-      }
-    }
-    offset = dataEnd;
-  }
-  return out;
-}
-
-async function inflateRawBytes(raw: Uint8Array): Promise<Uint8Array | null> {
-  if (typeof DecompressionStream !== "undefined") {
-    try {
-      const ds = new DecompressionStream("deflate-raw");
-      const writer = ds.writable.getWriter();
-      void writer.write(new Uint8Array(raw));
-      void writer.close();
-      const resp = new Response(ds.readable);
-      const buf = await resp.arrayBuffer();
-      return new Uint8Array(buf);
-    } catch {
-      return null;
-    }
-  }
-  return null;
+  const sheets = await readXlsx(bytes);
+  const sheet = sheets.find((x) => /hsd/i.test(x.name)) ?? sheets[0];
+  return sheet ? parseHsdDelimitedText(gridToTsv(sheet.rows.filter((r) => r.some((c) => c !== null && String(c).trim() !== "")))) : [];
 }
 
 /** Hitung pemakaian setiap sumber daya di seluruh AHSP & RAB proyek. */

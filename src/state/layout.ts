@@ -54,6 +54,9 @@ export const layoutStore = createStore<LayoutState>(
     }
   });
   let ws = s.ws;
+  // Pertama kali dibuka di layar sempit: RAB penuh, panel lain di tepi, ribbon terlipat. Pilihan pengguna sesudahnya tidak disentuh.
+  const small = typeof window !== "undefined" && window.innerWidth < 760 && !Object.keys(live).length;
+  if (small) { ws = "fokus-rab"; layoutStore.set({ ribbonCollapsed: true }); }
   if (!PRESET_MAP.has(ws) && !s.custom.some((c) => c.id === ws)) ws = "estimasi";
   if (!live[ws]) live[ws] = buildWs(ws, s.custom);
   layoutStore.set({ live, ws, hist: [] });
